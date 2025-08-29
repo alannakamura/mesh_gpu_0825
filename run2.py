@@ -47,10 +47,10 @@ if len(sys.argv) > 1:
     print('\npos_dim', pos_dim)
 else:
     problem = 11
-    max_num_iters = 100
-    population = 128
+    max_num_iters = 1
+    population = 32
     alpha = -1.0
-    pos_dim = 80
+    pos_dim = 4
 
     f = open('results2.pkl', 'wb')
     results = {'count': -1, 'cpu': [], 'gpu': []}

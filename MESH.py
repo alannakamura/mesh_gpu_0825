@@ -95,6 +95,7 @@ class MESH_Params:
             self.velocity_max_value.append(-1 * self.velocity_min_value[i])
 
         self.population_size = population_size
+        # self.stages = int(np.log2(self.population_size))
 
         # self.memory_size = memory_size
         self.memory_size = np.array(memory_size, dtype=np.int32)
@@ -167,6 +168,12 @@ class MESH_Params:
             cuda.mem_alloc(np.array(self.population_size, dtype=np.int32).nbytes))
         cuda.memcpy_htod(self.population_size_g,
                          np.array(self.population_size, dtype=np.int32))
+
+        # self.stages_g\
+        #     = (
+        #     cuda.mem_alloc(np.array([1], dtype=np.int32).nbytes))
+        # cuda.memcpy_htod(self.stages_g,
+        #                  np.array(self.stages, dtype=np.int32))
 
         self.memory_size_g = (
             cuda.mem_alloc(np.array(self.memory_size, dtype=np.int32).nbytes))
@@ -1695,27 +1702,71 @@ class MESH:
                                        grid=(div, div, 1))
                 cuda.Context.synchronize()
 
-                div = int(np.ceil(self.params.population_size / 1024))
+                # div = int(np.ceil(self.params.population_size / 1024))
+                # ntx = self.params.population_size
+                # div = 1
+                # nty = int(self.params.population_size/div)
+                # div = int(np.ceil(self.params.population_size / 64))
 
-                fast_nondominated_sort2 = self.mod.get_function("fast_nondominated_sort2")
-                fast_nondominated_sort2(self.domination_counter_g, self.params.population_size_g,
-                                        # block=(self.params.population_size, 1, 1), grid=(1, 1, 1))
-                                        block=(int(np.ceil(self.params.population_size/div)), 1, 1),
-                                        grid=(div, 1, 1))
-                cuda.Context.synchronize()
 
-                fast_nondominated_sort3 = self.mod.get_function("fast_nondominated_sort3")
-                # fast_nondominated_sort3(self.domination_counter_g, self.params.population_size_g,
-                #                         self.params.population_size_g, self.fronts_g,
-                #                         self.tams_fronts_g,
-                #                         self.rank_g,
+
+                # a = np.arange(128*128, dtype = np.int32)
+                # b = a.copy()
+                # b.shape = 128,128
+                # print(b)
+                # cuda.memcpy_htod(self.domination_counter_g, a)
+
+                fast_nondominated_sort2 = self.mod.get_function("fast_nondominated_sort2_test")
+                div_x = int(np.ceil(self.params.population_size / 32))
+                div_y = int(np.ceil(self.params.population_size / 32))
+                stages = int(np.log2(self.params.population_size))
+                temp = np.ceil(self.params.population_size / div)
+                for i in range(1, stages+1):
+                    temp2 = temp/(2**i)
+                    if temp2 <= 1 and temp/(2**i)<1:
+                        temp2 = 1
+                        div_x  = int(div_x/2)
+                    fast_nondominated_sort2(self.domination_counter_g, self.params.population_size_g,
+                                            np.int32(i),
+                                            block=(int(temp2),
+                                                   int(temp), 1),
+                                            grid=(div_x, div_y, 1))
+                    cuda.Context.synchronize()
+
+                # cuda.memcpy_dtoh(a, self.domination_counter_g)
+                # a.shape = 128,128
+                # print(a)
+                #
+                # l = []
+                # for i in range(128):
+                #      l.append(sum(b[:,i])-a[0, i])
+                # l = np.array(l)
+                # print(l, sum(l), np.std(l))
+
+                atual_g = cuda.mem_alloc(np.array([0], dtype = np.int32).nbytes)
+                cuda.memcpy_htod(atual_g, np.array([0], dtype = np.int32))
+
+                domination_counter = np.zeros(self.params.population_size ** 2, dtype=np.int32)
+                cuda.memcpy_dtoh(domination_counter, self.domination_counter_g)
+                print(domination_counter[0:64])
+
+                fast_nondominated_sort3 = self.mod.get_function("fast_nondominated_sort3_test")
                 fast_nondominated_sort3(self.domination_counter_g,
                                         self.params.population_size_g,
                                         self.fronts_g,
                                         self.tams_fronts_g,
                                         self.rank_g,
-                                        block=(1, 1, 1), grid=(1, 1, 1))
+                                        atual_g,
+                                        block=(self.params.population_size, 1, 1),
+                                        grid=(1, 1, 1))
                 cuda.Context.synchronize()
+
+                domination_counter = np.zeros(self.params.population_size**2, dtype=np.int32)
+                cuda.memcpy_dtoh(domination_counter, self.domination_counter_g)
+
+                fronts = np.zeros(self.params.population_size, dtype=np.int32)
+                cuda.memcpy_dtoh(fronts, self.fronts_g)
+                pass
 
             if self.gpu:
                 # o front0 ser usado para prencher a memoria

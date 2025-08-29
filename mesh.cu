@@ -1472,11 +1472,6 @@ int *population_size, int *minimization)
 {
     int l = blockIdx.x*blockDim.x+threadIdx.x;
     int c = blockIdx.y*blockDim.y+threadIdx.y;
-//     int tam = gridDim.y*blockDim.y;
-
-//     domination_counter[l*tam+c] = 0;
-//     domination_counter[l*tam+c] = a_dominate_b(fitness+l*colunas2[0], fitness+c*colunas2[0],
-//     dim_fitness[0], minimization);
 
     if(l<population_size[0] && c<population_size[0])
     {
@@ -1490,11 +1485,6 @@ int *population_size, int *minimization, int *colunas2)
 {
     int l = blockIdx.x*blockDim.x+threadIdx.x;
     int c = blockIdx.y*blockDim.y+threadIdx.y;
-//     int tam = gridDim.y*blockDim.y;
-
-//     domination_counter[l*tam+c] = 0;
-//     domination_counter[l*tam+c] = a_dominate_b(fitness+l*colunas2[0], fitness+c*colunas2[0],
-//     dim_fitness[0], minimization);
 
     if(l<2*population_size[0] && c<2*population_size[0])
     {
@@ -1515,6 +1505,19 @@ __global__ void fast_nondominated_sort2(int *domination_counter, int *population
     }
 }
 
+__global__ void fast_nondominated_sort2_test(int *domination_counter, int *population_size, int stage)
+{
+    int i = blockIdx.x*blockDim.x+threadIdx.x;
+    int j = blockIdx.y*blockDim.y+threadIdx.y;
+    int temp = int(pow(2, stage));
+    int temp2 = int(temp/2);
+
+    domination_counter[(i*temp)*population_size[0]+j] +=
+    domination_counter[(i*temp+temp2)*population_size[0]+j];
+
+//     printf("stage = %d, 2 stage =  %d,  2 stage -1 = %d\n", stage, temp, temp2);
+}
+
 __global__ void fast_nondominated_sort2_copy(int *domination_counter, int *population_size)
 {
     int i = blockIdx.x*blockDim.x+threadIdx.x;
@@ -1524,6 +1527,20 @@ __global__ void fast_nondominated_sort2_copy(int *domination_counter, int *popul
     {
         domination_counter[2*population_size[0]*2*population_size[0]+i] +=
         domination_counter[j*2*population_size[0]+i];
+    }
+}
+
+__global__ void fast_nondominated_sort3_test(int *domination_counter, int *population_size,
+ int *fronts, int *tam, int *rank, int *atual)
+{
+    int i = threadIdx.x;
+    int n=1;
+
+    if(domination_counter[i] == 0)
+    {
+        atual[0] = atomicAdd(atual, n);
+        fronts[atual[0]] = i;
+        domination_counter[i] = -1;
     }
 }
 
